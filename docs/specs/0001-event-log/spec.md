@@ -1,7 +1,7 @@
 # Spec 0001: Event log
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Draft
+Status: Approved
 Lifecycle: living (MUST match the implemented behavior)
 Related: ADR 0003, ADR 0007, `docs/threat-model.md` T-3 to T-6, glossary
 

@@ -1,7 +1,7 @@
 # Spec 0003: Model proxy
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Draft
+Status: Approved
 Lifecycle: living (MUST match the implemented behavior)
 Related: spec 0001, spec 0005, ADR 0005, `docs/threat-model.md` T-2, T-15, T-18
 

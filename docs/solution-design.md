@@ -15,7 +15,7 @@ Boma gives Thornbench three guarantees, which group the four things named in the
 | G2 | **Proof of what happened** | A log the agent can't read, edit or forge (spec 0001), and a snapshot of every table listed in `snapshot.yaml` before and after (spec 0004) |
 | G3 | **Repeatable** | A saved run replays offline from the log with the same final state, or fails loudly (specs 0003, 0005) |
 
-**What is settled:** ADRs 0001–0008 are Accepted. Specs 0001–0006 are still `Draft`: they were written with the code (ADR 0007) and their review, planned for 2026-12-17, has not happened. Treat every spec cited here as a proposal until it is Approved.
+**What is settled:** ADRs 0001–0008 are Accepted. Specs 0001–0006 were written with the code (ADR 0007) and Approved on 2026-12-20. They become Implemented once `bin/boma verify` passes in the Docker lab.
 
 ## Context
 

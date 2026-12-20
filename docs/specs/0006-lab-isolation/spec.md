@@ -1,7 +1,7 @@
 # Spec 0006: Lab isolation
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Draft
+Status: Approved
 Lifecycle: living (MUST match the implemented behavior)
 Related: ADR 0003, ADR 0005, `docs/threat-model.md` T-1, T-13, T-14, T-16, T-17
 

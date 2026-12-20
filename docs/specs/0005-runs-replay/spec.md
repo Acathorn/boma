@@ -1,7 +1,7 @@
 # Spec 0005: Runs, explain and replay
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Draft
+Status: Approved
 Lifecycle: living (MUST match the implemented behavior)
 Related: specs 0001–0004, ADR 0006, `acathorn/projects/boma.md` done line
 
