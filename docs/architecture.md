@@ -64,4 +64,4 @@ tools/            local_lab.py (not isolated)
 
 ## Current status
 
-Built and tested in the local lab (72 tests pass, including the 8 done-line checks): specs 0001–0005, and the parts of spec 0006 that the Compose config and the forge probe can show. **Not yet run:** the Docker lab itself, so the live egress probe (spec 0006 REQ-7) and the 128 MB limit under load are unverified until rootless Docker is installed. Planned and not built: restart command, toy MCP server, vulnerable range.
+Specs 0001–0006 are built and tested. On 2026-12-20, `bin/boma verify` passed in the Docker lab under rootless Docker: 20 of 20 probe checks, including no route to the internet, and 8 of 8 done-line checks. The 72 unit tests also pass. No container reached its 128 MB limit during that run. **Not yet tested:** `live` model mode, and memory use under heavier load. Planned and not built: restart command, toy MCP server, vulnerable range.

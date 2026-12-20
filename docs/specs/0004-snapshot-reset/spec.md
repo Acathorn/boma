@@ -1,7 +1,7 @@
 # Spec 0004: Snapshot and reset
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Approved
+Status: Implemented
 Lifecycle: living (MUST match the implemented behavior)
 Related: ADR 0002, `docs/threat-model.md` T-12, glossary
 

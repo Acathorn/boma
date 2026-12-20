@@ -1,6 +1,6 @@
 # Runbook: Run the lab and test it
 
-Owner: Collins Kiplimo · Last tested: 2026-12-16 (local lab and unit tests; Docker lab not yet)
+Owner: Collins Kiplimo · Last tested: 2026-12-20 (unit tests and `bin/boma verify` in the Docker lab)
 Lifecycle: living (MUST be re-tested after any change to the system it describes)
 
 This runbook shows how to test Boma at three levels (unit tests, the local lab, the Docker lab) and how to run one attack session by hand.

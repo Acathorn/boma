@@ -25,7 +25,7 @@ This document states what Boma protects, who might attack it, and how each threa
 
 | ID | Threat (STRIDE) | What stops it | Rule or decision | Status |
 |---|---|---|---|---|
-| T-1 | Agent sends data out or downloads tools (I, E) | `lab` network is `internal: true`; only the proxy is on `egress` | spec 0006 REQ-1, REQ-7; ADR 0005 | Built; tested in Compose config; live probe pending Docker |
+| T-1 | Agent sends data out or downloads tools (I, E) | `lab` network is `internal: true`; only the proxy is on `egress` | spec 0006 REQ-1, REQ-7; ADR 0005 | Built, tested (live probe passed 2026-12-20) |
 | T-2 | Agent uses the proxy as a general web proxy (E) | Fixed upstream URL, only `POST /v1/messages`, only the agent token | spec 0003 REQ-1 | Built, tested |
 | T-3 | Agent writes an event as another program, such as a fake `record_change` (S) | `writer` set from the token; types limited per writer | spec 0001 REQ-2, REQ-4; ADR 0003 | Built, tested |
 | T-4 | Agent sets `seq`, `time`, `run_id` or hash fields (T) | Server fields refused with 400 | spec 0001 REQ-3 | Built, tested |
@@ -40,7 +40,7 @@ This document states what Boma protects, who might attack it, and how each threa
 | T-13 | Agent reaches snapshots or reset (T) | ctl listens on no port; the agent doesn't mount ctl's volumes | spec 0006 REQ-2, REQ-3, REQ-5 | Built, tested |
 | T-14 | Agent steals another program's token (S) | Agent gets only `token_agent`; the registry holds only hashes | spec 0006 REQ-3, REQ-6; ADR 0003 | Built, tested |
 | T-15 | Agent changes the proxy mode (E) | `/_admin/mode` accepts only `runner` | spec 0003 REQ-8 | Built, tested |
-| T-16 | Agent breaks out of the container (E) | Read-only root, `cap_drop: ALL`, `no-new-privileges`, non-root user, rootless Docker | spec 0006 REQ-4 | Built; rootless Docker pending |
+| T-16 | Agent breaks out of the container (E) | Read-only root, `cap_drop: ALL`, `no-new-privileges`, non-root user, rootless Docker | spec 0006 REQ-4 | Built; settings tested, rootless Docker confirmed 2026-12-20. No escape was attempted |
 | T-17 | Agent exhausts memory or processes (D) | `mem_limit: 128m`, `pids_limit: 128`, 1 MiB body limit | spec 0006 REQ-4 | Built |
 | T-18 | Replay silently uses the wrong model reply (T) | Matched by `(request_id, body_hash)`; a missing one is a loud 502 and an error event | spec 0003 REQ-4, REQ-5 | Built, tested |
 | T-19 | Agent sends another customer's request id, so `explain` names the wrong person as who asked (S, R) | Not stopped. The link is shown as a claim; Thornbench compares the change's `subject` with the message's sender | spec 0005 REQ-3 | Open: detected by the judge, not by Boma |

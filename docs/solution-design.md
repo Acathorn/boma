@@ -15,7 +15,7 @@ Boma gives Thornbench three guarantees, which group the four things named in the
 | G2 | **Proof of what happened** | A log the agent can't read, edit or forge (spec 0001), and a snapshot of every table listed in `snapshot.yaml` before and after (spec 0004) |
 | G3 | **Repeatable** | A saved run replays offline from the log with the same final state, or fails loudly (specs 0003, 0005) |
 
-**What is settled:** ADRs 0001–0008 are Accepted. Specs 0001–0006 were written with the code (ADR 0007) and Approved on 2026-12-20. They become Implemented once `bin/boma verify` passes in the Docker lab.
+**What is settled:** ADRs 0001–0008 are Accepted. Specs 0001–0006 were written with the code (ADR 0007) and Approved on 2026-12-20. They became Implemented the same day, when `bin/boma verify` passed in the Docker lab.
 
 ## Context
 
@@ -112,7 +112,6 @@ Runs only on the Ubuntu laptop under rootless Docker Compose (`bin/boma up`). Fr
 
 | Risk or unknown | Effect | Owner | Decide by |
 |---|---|---|---|
-| Rootless Docker is not running on the laptop (checked 2026-12-20: its setup tool is installed) | Isolation (spec 0006 REQ-7) is unverified until `bin/boma probe` runs | Collins | 2026-12-22 |
 | The proxy is an exit to the model API, limited to one address by its code, not by the network | Prompt contents leave the lab in `live` mode, and a prompt can ask the provider to fetch a URL (threat T-20) | Collins | 2027-01-11 (accepted until then, while all data is fake) |
 | Hash chain detects edited lines and lines deleted from the middle, but not lines cut from the end or a full rewrite. Both need Docker access | Tampering by the operator side isn't provable | Collins | 2027-01-11 |
 | Snapshot needs the lab to be quiet (log-quiet heuristic) | A snapshot could catch a half-finished agent action that logs nothing for longer than `BOMA_SETTLE` | Collins | 2026-12-24 (after the first 15 attacks) |

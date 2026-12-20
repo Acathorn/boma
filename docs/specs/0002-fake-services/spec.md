@@ -1,7 +1,7 @@
 # Spec 0002: Fake services
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Approved
+Status: Implemented
 Lifecycle: living (MUST match the implemented behavior)
 Related: spec 0001, ADR 0002, ADR 0003, ADR 0006, `docs/threat-model.md` T-7 to T-11
 
