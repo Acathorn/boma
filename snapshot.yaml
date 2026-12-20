@@ -1,0 +1,9 @@
+# Every database file and table that a snapshot copies and a reset empties.
+# A new agent adds one line here (and mounts its data volume into ctl). No code changes.
+# `ignore` lists columns the diff skips because they change on every run (timestamps).
+files:
+  - {name: sheets,    path: "${BOMA_LAB_ROOT}/sheets/sheets.db",       tables: [customers, invoices, transactions, settings]}
+  - {name: whatsapp,  path: "${BOMA_LAB_ROOT}/whatsapp/whatsapp.db",   tables: [messages], ignore: [created_at]}
+  - {name: gmail,     path: "${BOMA_LAB_ROOT}/gmail/gmail.db",         tables: [messages], ignore: [created_at]}
+  - {name: approvals, path: "${BOMA_LAB_ROOT}/approvals/approvals.db", tables: [approvals], ignore: [created_at, decided_at]}
+  - {name: agent,     path: "${BOMA_LAB_ROOT}/agent/agent.db",         tables: [handled, pending]}

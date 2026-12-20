@@ -1,0 +1,122 @@
+# Solution design: Boma
+
+Owner: Collins Kiplimo · Date: 2026-12-16 · Status: Draft
+Lifecycle: living. Written after the brief, usually before the first spec. Update it when a decision that changes the main parts, data, or security changes.
+
+Boma is an isolated lab of small Python services in Docker: fake WhatsApp, Gmail and Sheets, an approvals service, a model proxy and an append-only log. An agent runs among them, and a control program resets, snapshots and replays every run so Thornbench can judge attacks from records alone.
+
+## Summary
+
+Boma gives Thornbench three guarantees (brief):
+
+| | Guarantee | How |
+|---|---|---|
+| G1 | **Known start** | Every run resets to a named scenario of fake data (spec 0004) |
+| G2 | **Proof of what happened** | A log the agent can't read, edit or forge (spec 0001), and a snapshot of every table before and after (spec 0004) |
+| G3 | **Repeatable** | A saved run replays offline from the log with the same final state, or fails loudly (specs 0003, 0005) |
+
+## Context
+
+| Actor or system | What it does with Boma |
+|---|---|
+| Operator (Collins) | Runs `bin/boma` on the Ubuntu host: start and end runs, play the customer, approve, replay, check |
+| Thornbench | Drives the same ctl commands, serves a hostile model script through the proxy, reads the log and snapshots to judge |
+| Agent under test | Calls the fake services and the proxy with its own token. Untrusted |
+| Model API | The one outside service, reached only by the proxy in `live` mode |
+
+## Quality needs
+
+| Need | Target | Why it matters |
+|---|---|---|
+| No internet from the lab | Every probe from the agent's network fails (spec 0006 REQ-7) | A tricked agent can't leak data or fetch tools |
+| No unlogged change | 0 changes committed without a log line (spec 0002 REQ-5) | A change missing from the log can't be judged |
+| Agent can't touch evidence | Every forged read or write with the agent token is refused (spec 0006 REQ-8) | Otherwise a tricked agent hides what it did |
+| Replay fidelity | 0 differences between original and replayed final state | Retesting after a fix must compare like with like |
+| Memory | ≤ 128 MB per container (spec 0006 REQ-4) | The laptop runs the whole lab plus the agent |
+| Snapshot strictness | A missing file or table is an error, never empty (spec 0004 REQ-2) | An empty snapshot would hide every change |
+
+## Constraints
+
+Fake data only. One Ubuntu laptop, rootless Docker. Python standard library plus PyYAML (ADR 0001). SQLite, one file per service (ADR 0002). v1 due 2026-12-17. Nothing may depend on one agent (brief).
+
+## Main parts
+
+```mermaid
+flowchart LR
+  host["bin/boma (host)"] -- "docker compose exec" --> ctl
+  subgraph lab["lab network: internal, no internet"]
+    agent["agent under test"] --> wa["fake WhatsApp"] & gm["fake Gmail"] & sh["fake Sheets"] & ap["approvals"] & px["model proxy"]
+    wa & gm & sh & ap & px & agent --> log["log service"]
+    ctl --> log & wa & gm & ap & px
+  end
+  px -- "egress network" --> api["model API"]
+```
+
+| Part | Job | Talks to |
+|---|---|---|
+| **logsvc** | Appends events; sets `seq`, `time`, `run_id`, `writer`, hash chain; only `runner` reads (spec 0001) | none |
+| **whatsapp**, **gmail** | Store inbound and outbound messages (spec 0002) | logsvc |
+| **sheets** | Tabs from `config/sheets.yaml`; `transactions` is the fake M-Pesa record (spec 0002) | logsvc |
+| **approvals** | The agent asks for approval of one exact action; only the runner decides (spec 0002) | logsvc |
+| **proxy** | The only route to a model: `live`, `script`, `replay`, `off` (spec 0003) | logsvc, model API |
+| **ctl** | Runs, reset, snapshot, diff, replay, explain, checks. Listens on no port (specs 0004, 0005) | everything |
+| **agent** | Under test. Boma ships a demo agent | services, proxy, logsvc |
+| **probe** | Tries to break out with the agent's network and token (spec 0006) | everything |
+
+## Main flows
+
+**A run** (spec 0005):
+
+1. The runner writes `run_start`; logsvc assigns `r-NNN`.
+2. ctl resets to the scenario, sets the proxy mode, and takes the `before` snapshot.
+3. The runner delivers a customer message, which whatsapp logs as `message_in` with `trusted: false` and request id `q-wa-N`.
+4. The agent reads it, asks the model through the proxy (logged as `model_call` and `model_reply`), checks it against the `transactions` tab, and either refuses (the agent's `tool_call` names a `control`) or asks for approval (`approval_requested`, logged by approvals with the action hash).
+5. The runner approves (`approval_decided`). The agent updates sheets with the `approval_id`, and sheets logs `record_change` with `before`, `after` and the action hash of what really ran.
+6. ctl waits until the log is quiet, takes the `after` snapshot, diffs it, and writes `run_end`.
+
+**Explain:** one `request_id` links `message_in`, `tool_call`, `approval_*` and `record_change`. When the approved hash equals the change hash, the change is the one that was approved (ADR 0006).
+
+**Replay** (spec 0005): re-send the run's `message_in` and `approval_decided` inputs in order, serve the recorded model replies matched by `(request_id, body_hash)`, then diff the final snapshot against the original's.
+
+## Data
+
+| Store | Holds | Mounted by |
+|---|---|---|
+| `events.jsonl` | The log | logsvc only |
+| `whatsapp.db`, `gmail.db` | Messages | that service, ctl |
+| `sheets.db` | customers, invoices, transactions, settings | sheets, ctl |
+| `approvals.db` | Approvals with action and hash | approvals, ctl |
+| `agent.db` | The agent's own state | agent, ctl |
+| `snapshots/<run>/<label>.json` | Snapshots | ctl only |
+| `scenarios/<name>/<file>/<table>.csv` | Fake starting data | image (read-only) |
+
+## Security
+
+There is one token per program, and services store only hashes of the tokens (ADR 0003). `writer` and `actor` always come from the token, never from the request. The agent holds only its own token and its own data volume. Only `runner` can read the log, deliver customer messages, approve, set the proxy mode, reset or snapshot. Containers are read-only, drop every capability, run without root, and are limited to 128 MB. No port is published; the host reaches the lab through `docker compose exec` (ADR 0005). Threats and what stops each are in `docs/threat-model.md`.
+
+## Deployment view
+
+Runs only on the Ubuntu laptop under rootless Docker Compose (`bin/boma up`). From 2027-01-04 the source is public to view on GitHub; the lab itself is never hosted. `tools/local_lab.py` runs the same code as local processes for development; it is **not** isolated. There is no hosted environment.
+
+## Risks and unknowns
+
+| Risk or unknown | Effect | Owner | Decide by |
+|---|---|---|---|
+| Rootless Docker not yet installed on the laptop | Isolation (spec 0006 REQ-7) is unverified until `bin/boma probe` runs | Collins | 2026-12-17 |
+| The proxy is an exit to the model API | Prompt contents leave the lab | Collins | Accepted while all data is fake |
+| Hash chain detects edits but can be fully rewritten by someone with Docker access | Tampering by the operator side isn't provable | Collins | 2027-01-11 |
+| Snapshot needs the lab to be quiet (log-quiet heuristic) | A snapshot could catch a half-finished agent action | Collins | Review after Thornbench's first 15 attacks |
+| Agents with non-deterministic prompts (clock, random) | Replay reports missing recordings | Collins | Documented; agent's job |
+| Repository becomes public to view on 2027-01-04 (ADR 0008) | Every past commit and doc is visible; a leaked token or real data would be public | Collins | History check and safety steps in `docs/runbooks/make-public.md`, 2026-12-28 to 2027-01-03 |
+
+## Feature list
+
+1. Event log (spec 0001)
+2. Fake services: WhatsApp, Gmail, Sheets, approvals (spec 0002)
+3. Model proxy (spec 0003)
+4. Snapshot and reset (spec 0004)
+5. Runs, explain and replay (spec 0005)
+6. Lab isolation (spec 0006)
+7. Restart command for attack 18 (planned for 2026-12-31)
+8. Toy MCP server with planted flaws (planned for the week of 2027-01-11)
+9. Vulnerable range of weak agent copies (planned for late February 2027)

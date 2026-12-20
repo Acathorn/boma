@@ -1,0 +1,41 @@
+# Required checks (handbook/standards/ci-required-checks.md): tests, lint, spec traceability, secret scan.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt ruff
+      - name: Lint
+        run: ruff check src tests tools bin/boma
+      - name: Tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -t . -v
+      - name: Spec traceability
+        run: python tools/check_traceability.py
+      - name: Compose file is valid
+        run: |
+          mkdir -p secrets && for f in registry.json model_api_key token_agent token_runner token_whatsapp \
+            token_gmail token_sheets token_approvals token_proxy; do : > secrets/$f; done
+          docker compose config --quiet
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

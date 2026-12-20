@@ -1,0 +1,6 @@
+secrets/
+.git/
+.local-lab/
+**/__pycache__
+tests/
+docs/

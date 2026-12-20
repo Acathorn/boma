@@ -1,0 +1,10 @@
+# Never commit tokens or the model API key.
+secrets/
+.env
+__pycache__/
+*.pyc
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.local-lab/

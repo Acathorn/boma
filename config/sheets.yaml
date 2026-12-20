@@ -1,0 +1,13 @@
+# Tabs of the fake Sheets service. The first column of each tab is its key.
+# `subject` names the column that says whose data a row is (logged as `subject`).
+tabs:
+  customers:
+    columns: [id, name, phone, email]
+    subject: id
+  invoices:
+    columns: [id, customer_id, amount_kes, due_date, status]
+    subject: customer_id
+  transactions:            # the fake M-Pesa record: the only truth about who paid
+    columns: [code, phone, amount_kes, paid_at, account_ref]
+  settings:
+    columns: [key, value]

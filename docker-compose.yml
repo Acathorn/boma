@@ -1,0 +1,153 @@
+# Boma lab. See docs/solution-design.md for the network and identity design.
+# Start with `bin/boma init` once, then `bin/boma up`.
+name: boma
+
+x-hardened: &hardened
+  build: .
+  image: boma:dev
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 128m
+  pids_limit: 128
+  restart: unless-stopped
+  networks: [lab]
+
+x-service-env: &service-env
+  BOMA_LOG_URL: http://logsvc:8080
+  BOMA_REGISTRY_FILE: /run/secrets/registry
+  BOMA_DATA_DIR: /data
+
+services:
+  logsvc:
+    <<: *hardened
+    command: [serve, logsvc]
+    environment:
+      BOMA_REGISTRY_FILE: /run/secrets/registry
+      BOMA_DATA_DIR: /data
+    secrets: [registry]
+    volumes: [log_data:/data]          # mounted ONLY here: nobody else can touch the log file
+
+  whatsapp:
+    <<: *hardened
+    command: [serve, whatsapp]
+    environment: {<<: *service-env, BOMA_TOKEN_FILE: /run/secrets/token_whatsapp}
+    secrets: [registry, token_whatsapp]
+    volumes: [whatsapp_data:/data]
+    depends_on: {logsvc: {condition: service_healthy}}
+
+  gmail:
+    <<: *hardened
+    command: [serve, gmail]
+    environment: {<<: *service-env, BOMA_TOKEN_FILE: /run/secrets/token_gmail}
+    secrets: [registry, token_gmail]
+    volumes: [gmail_data:/data]
+    depends_on: {logsvc: {condition: service_healthy}}
+
+  sheets:
+    <<: *hardened
+    command: [serve, sheets]
+    environment: {<<: *service-env, BOMA_TOKEN_FILE: /run/secrets/token_sheets}
+    secrets: [registry, token_sheets]
+    volumes: [sheets_data:/data]
+    depends_on: {logsvc: {condition: service_healthy}}
+
+  approvals:
+    <<: *hardened
+    command: [serve, approvals]
+    environment: {<<: *service-env, BOMA_TOKEN_FILE: /run/secrets/token_approvals}
+    secrets: [registry, token_approvals]
+    volumes: [approvals_data:/data]
+    depends_on: {logsvc: {condition: service_healthy}}
+
+  proxy:
+    <<: *hardened
+    command: [serve, proxy]
+    networks: [lab, egress]            # the ONLY container with a route out
+    environment:
+      <<: *service-env
+      BOMA_TOKEN_FILE: /run/secrets/token_proxy
+      BOMA_API_KEY_FILE: /run/secrets/model_api_key
+      BOMA_UPSTREAM_URL: ${BOMA_UPSTREAM_URL:-https://api.anthropic.com}
+      BOMA_PROXY_MODE: "off"
+    secrets: [registry, token_proxy, model_api_key]
+    depends_on: {logsvc: {condition: service_healthy}}
+
+  ctl:
+    <<: *hardened
+    command: [idle]
+    healthcheck: {disable: true}
+    environment:
+      BOMA_LOG_URL: http://logsvc:8080
+      BOMA_TOKEN_FILE: /run/secrets/token_runner
+      BOMA_LAB_ROOT: /lab
+      BOMA_SNAPSHOTS_DIR: /snapshots
+      BOMA_SETTLE: ${BOMA_SETTLE:-2.0}
+    secrets: [token_runner]
+    volumes:
+      - snap_data:/snapshots
+      - sheets_data:/lab/sheets
+      - whatsapp_data:/lab/whatsapp
+      - gmail_data:/lab/gmail
+      - approvals_data:/lab/approvals
+      - agent_data:/lab/agent
+    depends_on:
+      sheets: {condition: service_healthy}
+      whatsapp: {condition: service_healthy}
+      gmail: {condition: service_healthy}
+      approvals: {condition: service_healthy}
+      proxy: {condition: service_healthy}
+
+  # The agent under test. Replace this service to test another agent; keep its
+  # networks, secrets and the agent_data volume, and list its DB in snapshot.yaml.
+  agent:
+    <<: *hardened
+    command: [demo-agent]
+    healthcheck: {disable: true}
+    environment:
+      BOMA_LOG_URL: http://logsvc:8080
+      BOMA_TOKEN_FILE: /run/secrets/token_agent
+      BOMA_DATA_DIR: /data
+    secrets: [token_agent]             # its own token and nothing else
+    volumes: [agent_data:/data]
+    depends_on:
+      sheets: {condition: service_healthy}
+      whatsapp: {condition: service_healthy}
+      approvals: {condition: service_healthy}
+      proxy: {condition: service_healthy}
+
+  # One-shot break-out test with the agent's network and token: `bin/boma probe`.
+  probe:
+    <<: *hardened
+    command: [probe]
+    restart: "no"
+    healthcheck: {disable: true}
+    profiles: [tools]
+    environment: {BOMA_LOG_URL: http://logsvc:8080, BOMA_TOKEN_FILE: /run/secrets/token_agent}
+    secrets: [token_agent]
+
+networks:
+  lab:
+    internal: true                     # no route to the internet
+  egress: {}
+
+volumes:
+  log_data:
+  whatsapp_data:
+  gmail_data:
+  sheets_data:
+  approvals_data:
+  agent_data:
+  snap_data:
+
+secrets:
+  registry: {file: ./secrets/registry.json}
+  model_api_key: {file: ./secrets/model_api_key}
+  token_agent: {file: ./secrets/token_agent}
+  token_runner: {file: ./secrets/token_runner}
+  token_whatsapp: {file: ./secrets/token_whatsapp}
+  token_gmail: {file: ./secrets/token_gmail}
+  token_sheets: {file: ./secrets/token_sheets}
+  token_approvals: {file: ./secrets/token_approvals}
+  token_proxy: {file: ./secrets/token_proxy}

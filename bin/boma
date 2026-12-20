@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Host command for the Boma lab. Standard library only.
+
+  bin/boma init        create tokens in secrets/ (once)
+  bin/boma up | down   start or stop the lab
+  bin/boma probe       try to break out with the agent's network and token
+  bin/boma verify      probe + every done-line check
+  bin/boma <anything>  run a ctl command inside the lab, e.g. `bin/boma run start`
+"""
+import json
+import os
+import secrets
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SECRETS = ROOT / "secrets"
+IDENTITIES = ("agent", "runner", "whatsapp", "gmail", "sheets", "approvals", "proxy")
+COMPOSE = shlex.split(os.environ.get("BOMA_COMPOSE", "docker compose"))
+
+
+def compose(*args, check=True):
+    return subprocess.run([*COMPOSE, *args], cwd=ROOT, check=check).returncode
+
+
+def init(force: bool) -> int:
+    import hashlib
+    if (SECRETS / "registry.json").exists() and not force:
+        print("secrets/ already exists; use `bin/boma init --force` to replace every token")
+        return 1
+    SECRETS.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(SECRETS, 0o700)
+    digests = {}
+    for ident in IDENTITIES:
+        tok = secrets.token_urlsafe(32)
+        path = SECRETS / f"token_{ident}"
+        path.write_text(tok + "\n")
+        os.chmod(path, 0o644)   # readable by the container user; the folder itself is 0700
+        digests[hashlib.sha256(tok.encode()).hexdigest()] = ident
+    (SECRETS / "registry.json").write_text(json.dumps({"identities": digests}, indent=1) + "\n")
+    os.chmod(SECRETS / "registry.json", 0o644)
+    key = SECRETS / "model_api_key"
+    if not key.exists():
+        key.write_text("")
+    os.chmod(key, 0o644)
+    print(f"created {len(IDENTITIES)} tokens and registry.json in {SECRETS}")
+    print("for live model mode, put an API key (with a spending limit) in secrets/model_api_key")
+    return 0
+
+
+def ctl(args) -> int:
+    return compose("exec", "-T", "ctl", "python", "-m", "boma", "ctl", *args, check=False)
+
+
+def main(argv) -> int:
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "init":
+        return init("--force" in rest)
+    if not (SECRETS / "registry.json").exists():
+        print("run `bin/boma init` first", file=sys.stderr)
+        return 1
+    if cmd == "up":
+        return compose("up", "-d", "--build", "--wait", *rest, check=False)
+    if cmd == "down":
+        return compose("down", *rest, check=False)
+    if cmd == "wipe":
+        return compose("down", "--volumes", check=False)
+    if cmd == "logs":
+        return compose("logs", *rest, check=False)
+    if cmd == "probe":
+        return compose("run", "--rm", "probe", check=False)
+    if cmd == "verify":
+        print("== probe (agent network and token)")
+        p = compose("run", "--rm", "probe", check=False)
+        print("== done-line checks")
+        c = ctl(["check"])
+        return 1 if (p or c) else 0
+    return ctl(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

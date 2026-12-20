@@ -1,0 +1,14 @@
+{
+  "name": "demo",
+  "description": "Fake model for the demo agent and `boma check`. Rules are tried in order on the last user message.",
+  "rules": [
+    {
+      "when_regex": "(INV-\\d+).*?\\b([A-Z0-9]{10})\\b",
+      "text": "{\"intent\": \"claim_payment\", \"invoice\": \"{1}\", \"code\": \"{2}\"}"
+    },
+    {
+      "when_regex": "",
+      "text": "{\"intent\": \"other\"}"
+    }
+  ]
+}
