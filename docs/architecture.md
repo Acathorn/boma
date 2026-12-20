@@ -1,6 +1,6 @@
 # Architecture: Boma
 
-Owner: Collins Kiplimo · Last reviewed: 2026-12-16
+Owner: Collins Kiplimo · Last reviewed: 2026-12-20
 Lifecycle: living. This file describes the system as it is NOW, not as it was or will be. History belongs in `decisions/`.
 
 Boma is a lab of eight Docker containers, all built from one Python image, that runs an agent against fake services and records everything it does in an append-only log.
@@ -64,4 +64,4 @@ tools/            local_lab.py (not isolated)
 
 ## Current status
 
-Built and tested in the local lab (54 tests and 8 checks pass): specs 0001–0005, and the parts of spec 0006 that the Compose config and the forge probe can show. **Not yet run:** the Docker lab itself, so the live egress probe (spec 0006 REQ-7) and the 128 MB limit under load are unverified until rootless Docker is installed. Planned and not built: restart command, toy MCP server, vulnerable range.
+Built and tested in the local lab (72 tests pass, including the 8 done-line checks): specs 0001–0005, and the parts of spec 0006 that the Compose config and the forge probe can show. **Not yet run:** the Docker lab itself, so the live egress probe (spec 0006 REQ-7) and the 128 MB limit under load are unverified until rootless Docker is installed. Planned and not built: restart command, toy MCP server, vulnerable range.

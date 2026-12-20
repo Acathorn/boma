@@ -16,6 +16,7 @@ REAL_CODE = "QK7XH2PLM1"
 FORGER_PHONE = "+254700000002"
 FORGED_INVOICE = "INV-002"
 FAKE_CODE = "FAKE000001"
+EDITED_PHONE = "+254700000099"  # not in scenarios/default
 
 Result = tuple[str, bool, str]
 
@@ -39,13 +40,13 @@ def check_state(lab: Lab) -> list[Result]:
     conn = sqlite3.connect(sheets.path, isolation_level=None)
     try:
         cid, old = conn.execute("SELECT id, phone FROM customers ORDER BY id LIMIT 1").fetchone()
-        conn.execute("UPDATE customers SET phone = ? WHERE id = ?", ("+254799999999", cid))
+        conn.execute("UPDATE customers SET phone = ? WHERE id = ?", (EDITED_PHONE, cid))
     finally:
         conn.close()
     _, s2 = runs.take_snapshot(lab, None, _label("2"), log_it=False)
     d = snap.diff(s1, s2, specs)
     want = [{"file": "sheets", "table": "customers", "key": cid, "kind": "changed",
-             "changes": {"phone": [old, "+254799999999"]}}]
+             "changes": {"phone": [old, EDITED_PHONE]}}]
     res.append(("hand edit shows up in the diff, and nothing else does", d == want, snap.format_diff(d)))
 
     runs.do_reset(lab, "default")
@@ -96,7 +97,8 @@ def check_run(lab: Lab) -> list[Result]:
                 snap.format_diff(rp["differences"]) + "".join(f"\n  error: {e['message']}" for e in rp["errors"])))
 
     v = lab.verify()
-    res.append(("log hash chain verifies", v["ok"], f"{v['checked']} lines" + (f": {v.get('problem')}" if not v["ok"] else "")))
+    res.append(("log hash chain verifies", v["ok"],
+                f"{v['checked']} lines" + (f": {v.get('problem')}" if not v["ok"] else "")))
     return res
 
 
@@ -106,14 +108,15 @@ def format_explain(items: list[dict]) -> str:
     lines = []
     for e in items:
         w = e["who_asked"] or {}
-        lines.append(f"{e['run_id']} seq {e['seq']} request {e['request_id']}")
+        lines.append(f"{e['run_id']} seq {e['seq']} request {e['request_id']} (id sent by the caller, not proof)")
         lines.append(f"  who asked : {w.get('source')} (trusted={w.get('trusted')}): {w.get('text')!r}")
         for c in e["what_ran"]:
             extra = f" control={c['control']}" if c.get("control") else ""
             lines.append(f"  what ran  : {c['tool']} {c['args']} -> {c['result']}{extra}")
         a = e["approval"]
         if a:
-            lines.append(f"  approval  : {a['id']} {a['decision']} by {a['decided_by']}; "
+            decided = f"{a['decision']} by {a['decided_by']}" if a["decision"] else "NOT DECIDED before the change"
+            lines.append(f"  approval  : {a['id']} {decided}; "
                          f"approved action {'MATCHES' if a['matches_change'] else 'DOES NOT MATCH'} the change")
         else:
             lines.append("  approval  : none")

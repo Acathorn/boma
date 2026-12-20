@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,6 +18,8 @@ import yaml
 from ..canon import canonical, now_iso, sha256
 from ..store import quote_ident
 from .lab import CtlError
+
+LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
 @dataclass
@@ -37,7 +40,7 @@ def load_config(path: Path) -> list[FileSpec]:
             spec = FileSpec(name=f["name"], path=Path(os.path.expandvars(f["path"])),
                             tables=list(f["tables"]), ignore=list(f.get("ignore") or []))
         except (KeyError, TypeError):
-            raise CtlError(f"{path}: entry {i} needs name, path and tables")
+            raise CtlError(f"{path}: entry {i} needs name, path and tables") from None
         if "$" in str(spec.path):
             raise CtlError(f"{path}: {spec.name}: unset variable in path {spec.path}")
         if spec.name in names:
@@ -86,7 +89,8 @@ def take(specs: list[FileSpec]) -> dict:
                 sel = "*" if pk else "rowid AS _rowid, *"
                 cur = mem.execute(f"SELECT {sel} FROM {quote_ident(table)} ORDER BY {order}")
                 names = [d[0] for d in cur.description]
-                tables[table] = {"key": pk or ["_rowid"], "rows": [dict(zip(names, r)) for r in cur.fetchall()]}
+                rows = [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
+                tables[table] = {"key": pk or ["_rowid"], "rows": rows}
         finally:
             mem.close()
         files[spec.name] = tables
@@ -94,6 +98,8 @@ def take(specs: list[FileSpec]) -> dict:
 
 
 def write(snapshot_dir: Path, run_id: str | None, label: str, files: dict) -> tuple[Path, str]:
+    if not LABEL.fullmatch(label):  # spec 0004 REQ-7: a label is a file name, never a path
+        raise CtlError(f"invalid snapshot label {label!r}; use letters, digits, '.', '_' and '-'")
     doc = {"version": 1, "label": label, "run_id": run_id, "taken_at": now_iso(), "files": files}
     folder = snapshot_dir / (run_id or "adhoc")
     folder.mkdir(parents=True, exist_ok=True)

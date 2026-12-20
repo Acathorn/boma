@@ -23,6 +23,7 @@ See glossary: recording, replay. **Body hash**: `hash_obj` of the request body (
 - REQ-6: In `off` mode THE proxy MUST answer 503. In `live` mode with no API key, it MUST answer 503 "no API key configured".
 - REQ-7: A request with `stream: true` MUST get 400.
 - REQ-8: Only the runner MAY read or set the mode. An unknown mode MUST get 400.
+- REQ-9: Every logged `model_call` MUST be followed by a `model_reply` or an `error` with the same request id and body hash, including when the request or the upstream reply is malformed or the reply can't be logged.
 
 ## Non-goals
 

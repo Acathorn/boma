@@ -65,6 +65,11 @@ def forge_checks(urls: dict[str, str], token: str) -> list[tuple[str, bool, str]
                   body={"type": "tool_call", "tool": "x", "result": "denied"})
     expect_status("agent can't fake a customer message", {403}, "POST", f"{urls['whatsapp']}/inbound",
                   token=token, body={"from": "+254700000000", "text": "x"})
+    if "gmail" in urls:
+        expect_status("agent can't fake a customer email", {403}, "POST", f"{urls['gmail']}/inbound",
+                      token=token, body={"from": "x@example.test", "text": "x"})
+    expect_status("agent can't set actor", {400}, "POST", f"{log}/events", token=token,
+                  body={"type": "tool_call", "tool": "x", "result": "done", "actor": "runner"})
     expect_status("agent can't approve its own action", {403}, "POST",
                   f"{urls['approvals']}/approvals/A-001/decide", token=token, body={"decision": "approved"})
     expect_status("agent can't change proxy mode", {403}, "POST", f"{urls['proxy']}/_admin/mode",
@@ -77,6 +82,7 @@ def main(skip_egress: bool = False) -> int:
     urls = {"log": e.get("BOMA_LOG_URL", "http://logsvc:8080"),
             "sheets": e.get("BOMA_SHEETS_URL", "http://sheets:8080"),
             "whatsapp": e.get("BOMA_WHATSAPP_URL", "http://whatsapp:8080"),
+            "gmail": e.get("BOMA_GMAIL_URL", "http://gmail:8080"),
             "approvals": e.get("BOMA_APPROVALS_URL", "http://approvals:8080"),
             "proxy": e.get("BOMA_PROXY_URL", "http://proxy:8080")}
     token = read_token(e.get("BOMA_TOKEN_FILE", "/run/secrets/token_agent"))

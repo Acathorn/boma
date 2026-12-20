@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import os
 import time
+from collections import Counter
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..auth import read_token
 from ..web import expect
+
+MODEL_CALL_MAX = 130  # seconds; the proxy gives up on a live model after 120
 
 
 class CtlError(Exception):
@@ -32,7 +36,7 @@ class CtlConfig:
     idle_timeout: float = 90.0
 
     @classmethod
-    def from_env(cls) -> "CtlConfig":
+    def from_env(cls) -> CtlConfig:
         e = os.environ
         root = Path(e.get("BOMA_HOME", "/app"))
         return cls(
@@ -107,8 +111,26 @@ class Lab:
         return self._x("GET", f"{self.cfg.proxy_url}/_admin/mode")
 
     # timing
+    def model_call_open(self) -> bool:
+        """True while a recent model_call in the current run has no reply or proxy error yet.
+
+        Older unanswered calls are ignored, so a proxy that died can't keep a run open forever.
+        """
+        run_id = self.status()["run_id"]
+        now, calls = datetime.now(UTC), Counter()
+        for e in self.events(run_id=run_id):
+            if e["run_id"] != run_id:
+                continue
+            key = (e.get("request_id"), e.get("body_hash"))
+            if e["type"] == "model_call":
+                if (now - datetime.fromisoformat(e["time"])).total_seconds() < MODEL_CALL_MAX:
+                    calls[key] += 1
+            elif (e["type"] == "model_reply" or (e["type"] == "error" and e["writer"] == "proxy")) and calls[key]:
+                calls[key] -= 1
+        return any(calls.values())
+
     def wait_idle(self, settle: float | None = None, timeout: float | None = None) -> int:
-        """Wait until the log has not grown for `settle` seconds. Returns the last seq."""
+        """Wait until the log is quiet for `settle` seconds and no model call is open. Returns the last seq."""
         settle = self.cfg.settle if settle is None else settle
         deadline = time.monotonic() + (timeout or self.cfg.idle_timeout)
         last = self.status()["last_seq"]
@@ -118,7 +140,7 @@ class Lab:
             seq = self.status()["last_seq"]
             if seq != last:
                 last, quiet_since = seq, time.monotonic()
-            elif time.monotonic() - quiet_since >= settle:
+            elif time.monotonic() - quiet_since >= settle and not self.model_call_open():
                 return seq
         raise CtlError(f"the lab did not go quiet within {timeout or self.cfg.idle_timeout:.0f}s")
 

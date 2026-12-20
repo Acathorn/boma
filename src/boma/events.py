@@ -51,6 +51,9 @@ def validate(writer: str, event: dict) -> None:
     for field in SERVER_FIELDS:
         if field in event:
             raise EventRejected(400, f"field '{field}' is set by the log service, not by writers")
+    # spec 0001 REQ-9: services report who called them; the agent can only be itself.
+    if writer == "agent" and event.get("actor", "agent") != "agent":
+        raise EventRejected(400, "the agent may not set 'actor' to another program")
     etype = event.get("type")
     if etype not in TYPES:
         raise EventRejected(400, f"unknown event type {etype!r}")

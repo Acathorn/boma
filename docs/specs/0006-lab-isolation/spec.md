@@ -23,6 +23,7 @@ See glossary: lab, probe.
 - REQ-6: `bin/boma init` MUST create one random token per program and a registry holding only their SHA-256 hashes, in a `secrets/` folder with mode 0700.
 - REQ-7: From the agent's network, a TCP connection to 1.1.1.1:443 and 8.8.8.8:53, a DNS lookup of example.com, and an HTTPS request MUST all fail. [verified by: `bin/boma probe` in the Docker lab]
 - REQ-8: With the agent's token, reading the log, forging service events, setting server fields, opening or ending runs, delivering inbound messages, deciding approvals and changing the proxy mode MUST all be refused.
+- REQ-9: Every service MUST refuse a request with an invalid `Content-Length` (400), a body over 1 MiB (413) or a chunked body (411) without reading the body, and MUST drop a connection that stalls for 30 seconds.
 
 ## Non-goals
 

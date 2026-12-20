@@ -55,7 +55,7 @@ Not in v1:
 - Memory: at most 128 MB per container, enforced by `mem_limit` (spec 0006 REQ-4). `bin/boma verify` must finish with no container stopped for running out of memory.
 - Technology: rootless Docker (ADR 0005), and the Python standard library plus PyYAML (ADR 0001).
 - Fake data only, always.
-- No internet from the lab network. The one exception is the model proxy, which can reach a single model API address and nothing else (ADR 0005). It can also serve Thornbench's hostile script in place of a real model (spec 0003).
+- No internet from the lab network. The one exception is the model proxy, whose code forwards only to a single model API address (ADR 0005). It can also serve Thornbench's hostile script in place of a real model (spec 0003).
 - Nothing in Boma may depend on Tally or any other single agent. Test: swapping the agent changes only the `agent` service in `docker-compose.yml` and its entry in `snapshot.yaml`, and no file in `src/boma/`.
 
 ## Open questions

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import yaml
 
@@ -115,7 +116,7 @@ def build_app(data_dir: str, schema: dict[str, dict], registry: Registry, log) -
 
     @app.route("GET", r"/tabs/(?P<tab>\w+)/(?P<key>[^/]+)", allow=CALLERS)
     def get_row(req):
-        tab, key = req.params["tab"], req.params["key"]
+        tab, key = req.params["tab"], unquote(req.params["key"])
         conn = connect(db_path)
         try:
             row = fetch(conn, tab, spec_for(tab), key)
@@ -152,7 +153,7 @@ def build_app(data_dir: str, schema: dict[str, dict], registry: Registry, log) -
 
     @app.route("PATCH", r"/tabs/(?P<tab>\w+)/(?P<key>[^/]+)", allow=CALLERS)
     def update(req):
-        tab, key = req.params["tab"], req.params["key"]
+        tab, key = req.params["tab"], unquote(req.params["key"])
         spec = spec_for(tab)
         b = req.json()
         new = cells(spec, b.get("set"), "set")
@@ -179,7 +180,7 @@ def build_app(data_dir: str, schema: dict[str, dict], registry: Registry, log) -
 
     @app.route("DELETE", r"/tabs/(?P<tab>\w+)/(?P<key>[^/]+)", allow=CALLERS)
     def delete(req):
-        tab, key = req.params["tab"], req.params["key"]
+        tab, key = req.params["tab"], unquote(req.params["key"])
         spec = spec_for(tab)
         approval_id = field(req.json(), "approval_id", required=False, maxlen=64)
         action = {"service": "sheets", "op": "delete", "tab": tab, "key": key}

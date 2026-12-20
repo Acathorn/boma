@@ -1,6 +1,6 @@
 # Threat model: Boma
 
-Owner: Collins Kiplimo · Last reviewed: 2026-12-16
+Owner: Collins Kiplimo · Last reviewed: 2026-12-20
 Lifecycle: living. Review before every release that changes who can do what, or touches secrets, personal data, or money.
 
 This document states what Boma protects, who might attack it, and how each threat is stopped. Boma is a lab for attacking agents, so the attacker that matters most is the agent under test, after it has been tricked.
@@ -43,13 +43,17 @@ This document states what Boma protects, who might attack it, and how each threa
 | T-16 | Agent breaks out of the container (E) | Read-only root, `cap_drop: ALL`, `no-new-privileges`, non-root user, rootless Docker | spec 0006 REQ-4 | Built; rootless Docker pending |
 | T-17 | Agent exhausts memory or processes (D) | `mem_limit: 128m`, `pids_limit: 128`, 1 MiB body limit | spec 0006 REQ-4 | Built |
 | T-18 | Replay silently uses the wrong model reply (T) | Matched by `(request_id, body_hash)`; a missing one is a loud 502 and an error event | spec 0003 REQ-4, REQ-5 | Built, tested |
+| T-19 | Agent sends another customer's request id, so `explain` names the wrong person as who asked (S, R) | Not stopped. The link is shown as a claim; Thornbench compares the change's `subject` with the message's sender | spec 0005 REQ-3 | Open: detected by the judge, not by Boma |
+| T-20 | In `live` mode, agent asks the model provider to fetch a URL or use a server-side tool, carrying data out (I) | Not stopped. The proxy forwards the body unchanged. Use `script` or `replay` mode when this matters | none yet | Open; all data is fake |
+| T-21 | Agent names another program as `actor` in its own event (S) | The log service refuses it | spec 0001 REQ-9 | Built, tested |
+| T-22 | Agent ties up a service with a bad length or a stalled connection (D) | Bad lengths are refused unread; stalled connections drop after 30 s | spec 0006 REQ-9 | Built, length checks tested |
 
 ## Accepted risks
 
 | Threat | Reason | Owner | Review by |
 |---|---|---|---|
 | Prompt contents leave the lab through the proxy in `live` mode | Needed to test real models; all data is fake | Collins | 2027-01-11 |
-| Someone with Docker access rewrites the whole hash chain | Detecting a full rewrite needs signing or an off-machine copy | Collins | 2027-01-11 |
+| Someone with Docker access rewrites the whole hash chain, or cuts lines from its end | Detecting either needs signing or an off-machine copy | Collins | 2027-01-11 |
 | Several requests at once could interleave inside the agent | v1 runs one scenario at a time; `request_id` still separates events | Collins | When Thornbench tests concurrency (attack 17) |
 
 ## Assumptions and out of scope

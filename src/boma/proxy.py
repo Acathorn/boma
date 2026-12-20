@@ -41,7 +41,7 @@ def validate_script(script: dict) -> dict:
         try:
             re.compile(rule.get("when_regex", ""))
         except re.error as e:
-            raise HttpError(400, f"rule {i}: bad regex: {e}")
+            raise HttpError(400, f"rule {i}: bad regex: {e}") from e
     return script
 
 
@@ -52,8 +52,12 @@ def script_reply(script: dict, body: dict, body_hash: str) -> dict:
         if not m:
             continue
         groups = (m.group(0), *m.groups())
-        out = re.sub(r"\{(\d+)\}", lambda g: (groups[int(g.group(1))] or "") if int(g.group(1)) < len(groups) else "",
-                     rule["text"])
+
+        def fill(g: re.Match, groups: tuple = groups) -> str:
+            n = int(g.group(1))
+            return (groups[n] or "") if n < len(groups) else ""
+
+        out = re.sub(r"\{(\d+)\}", fill, rule["text"])
         return {"id": "msg_script_" + body_hash[7:31], "type": "message", "role": "assistant",
                 "model": body.get("model", "script"), "content": [{"type": "text", "text": out}],
                 "stop_reason": "end_turn", "stop_sequence": None,
@@ -119,9 +123,9 @@ def build_app(registry: Registry, log, upstream: str, api_key_file: str | None,
         except urllib.error.HTTPError as e:
             with e:
                 detail = e.read()[:500].decode("utf-8", "replace")
-            raise _Fail(502, f"upstream returned {e.code}: {detail}")
+            raise _Fail(502, f"upstream returned {e.code}: {detail}") from e
         except (urllib.error.URLError, OSError) as e:
-            raise _Fail(502, f"upstream unreachable: {e}")
+            raise _Fail(502, f"upstream unreachable: {e}") from e
 
     @app.route("POST", r"/v1/messages", allow=["agent"])
     def messages(req):
@@ -143,7 +147,7 @@ def build_app(registry: Registry, log, upstream: str, api_key_file: str | None,
                 try:
                     reply = script_reply(script, body, body_hash)
                 except LookupError as e:
-                    raise _Fail(502, str(e))
+                    raise _Fail(502, str(e)) from e
             else:
                 with state.lock:
                     q = state.recordings.get((rid, body_hash))
@@ -151,13 +155,18 @@ def build_app(registry: Registry, log, upstream: str, api_key_file: str | None,
                 if reply is None:
                     raise _Fail(502, f"no recording for request {rid} with body {body_hash[:19]}...; "
                                      "the agent sent something the original run never did")
-        except _Fail as f:
+            emit_or_fail(log, {"type": "model_reply", "request_id": rid, "actor": req.identity, "mode": mode,
+                               "body_hash": body_hash, "reply": reply})
+            return reply
+        except Exception as e:
+            # spec 0003 REQ-9: a logged model_call always gets a model_reply or an error.
+            if isinstance(e, (_Fail, HttpError)):
+                status, message = e.status, e.message
+            else:
+                status, message = 502, f"the proxy could not answer: {type(e).__name__}"
             emit_or_fail(log, {"type": "error", "request_id": rid, "actor": req.identity,
-                               "message": f.message, "body_hash": body_hash, "mode": mode})
-            raise HttpError(f.status, f.message)
-        emit_or_fail(log, {"type": "model_reply", "request_id": rid, "actor": req.identity, "mode": mode,
-                           "body_hash": body_hash, "reply": reply})
-        return reply
+                               "message": message, "body_hash": body_hash, "mode": mode})
+            raise HttpError(status, message) from e
 
     @app.route("GET", r"/_admin/mode", allow=["runner"])
     def get_mode(req):

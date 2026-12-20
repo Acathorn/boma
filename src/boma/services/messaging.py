@@ -93,4 +93,4 @@ def _int(value: str) -> int:
     try:
         return int(value)
     except ValueError:
-        raise HttpError(400, "after must be an integer")
+        raise HttpError(400, "after must be an integer") from None

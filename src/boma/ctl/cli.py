@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
 from ..web import ApiError
 from . import checks, runs
@@ -52,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("reset", help="load a scenario (outside a run)")
     s.add_argument("scenario", nargs="?", default="default")
 
-    s = sub.add_parser("snapshot", help="take a snapshot (outside a run)")
+    s = sub.add_parser("snapshot", help="take an extra snapshot")
     s.add_argument("label")
 
     s = sub.add_parser("diff", help="compare two snapshot files (paths relative to the snapshots folder)")
@@ -127,7 +126,10 @@ def _dispatch(lab: Lab, a: argparse.Namespace) -> int:
             raise CtlError("a run is open; reset happens at `boma run start`")
         print(json.dumps(runs.do_reset(lab, a.scenario)))
     elif a.cmd == "snapshot":
-        path, _ = runs.take_snapshot(lab, lab.status()["run_id"], a.label)
+        run_id = lab.status()["run_id"]
+        if run_id and a.label in ("before", "after"):  # spec 0004 REQ-7
+            raise CtlError(f"label {a.label!r} is reserved for run start and run end; pick another label")
+        path, _ = runs.take_snapshot(lab, run_id, a.label)
         print(path)
     elif a.cmd == "diff":
         root = lab.cfg.snapshots_dir

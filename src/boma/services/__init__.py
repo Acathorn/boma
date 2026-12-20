@@ -27,7 +27,7 @@ def emit_or_fail(log, event: dict) -> dict:
     try:
         return log.emit(event)
     except (ApiError, OSError) as e:
-        raise HttpError(502, "event log unavailable; nothing was changed", detail=str(e))
+        raise HttpError(502, "event log unavailable; nothing was changed", detail=str(e)) from e
 
 
 def drop_none(d: dict[str, Any]) -> dict[str, Any]:
