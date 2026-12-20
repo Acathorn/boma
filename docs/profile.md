@@ -21,7 +21,7 @@ The solution design and the threat model are written: Boma has several parts and
 ## Exceptions
 
 - **The "repository will be public" transition trigger** (`handbook/standards/profile-transitions.md`) is not followed. From 2027-01-04 the repository is public to view only and stays Solo. Before it goes public, the safety steps in `docs/runbooks/make-public.md` MUST be done. See `docs/decisions/0008-public-view-only-stays-solo.md`.
-- **Spec before code** (principle 1) was not followed for the v1 build on 2026-12-16: specs 0001–0006 were written on the same day as the code to meet the plan's two-day deadline. Specs stay `Draft` until reviewed on 2026-12-17. See `docs/decisions/0007-v1-specs-written-with-the-code.md`.
+- **Spec before code** (principle 1) was not followed for the v1 build on 2026-12-16: specs 0001–0006 were written on the same day as the code to meet the plan's two-day deadline. Collins approved the specs on 2026-12-20, after the planned review date of 2026-12-17. See `docs/decisions/0007-v1-specs-written-with-the-code.md`.
 
 ## History
 

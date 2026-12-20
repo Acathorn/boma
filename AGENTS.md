@@ -44,4 +44,4 @@ Never:
 
 ## Links
 
-- Company standards: `/home/collins/Desktop/Acathorn/handbook/standards/`
+- Company standards: the `standards/` folder of the Acathorn handbook repository (private)

@@ -1,7 +1,7 @@
 # Spec 0003: Model proxy
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Draft
+Status: Implemented
 Lifecycle: living (MUST match the implemented behavior)
 Related: spec 0001, spec 0005, ADR 0005, `docs/threat-model.md` T-2, T-15, T-18
 
@@ -23,6 +23,7 @@ See glossary: recording, replay. **Body hash**: `hash_obj` of the request body (
 - REQ-6: In `off` mode THE proxy MUST answer 503. In `live` mode with no API key, it MUST answer 503 "no API key configured".
 - REQ-7: A request with `stream: true` MUST get 400.
 - REQ-8: Only the runner MAY read or set the mode. An unknown mode MUST get 400.
+- REQ-9: Every logged `model_call` MUST be followed by a `model_reply` or an `error` with the same request id and body hash, including when the request or the upstream reply is malformed or the reply can't be logged.
 
 ## Non-goals
 

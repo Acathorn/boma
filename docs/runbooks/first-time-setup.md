@@ -1,6 +1,6 @@
 # Runbook: First-time setup on the Ubuntu laptop
 
-Owner: Collins Kiplimo · Last tested: not yet (written 2026-12-16)
+Owner: Collins Kiplimo · Last tested: 2026-12-20
 Lifecycle: living (MUST be re-tested after any change to the system it describes)
 
 This runbook installs rootless Docker and starts the Boma lab for the first time. Do it once per machine.

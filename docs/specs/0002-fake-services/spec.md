@@ -1,7 +1,7 @@
 # Spec 0002: Fake services
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Draft
+Status: Implemented
 Lifecycle: living (MUST match the implemented behavior)
 Related: spec 0001, ADR 0002, ADR 0003, ADR 0006, `docs/threat-model.md` T-7 to T-11
 
@@ -23,6 +23,7 @@ See glossary: fake service, fake M-Pesa record, actor, request id, action, actio
 - REQ-6: Only the agent MAY request an approval, and only the runner MAY decide one. The approvals service MUST log `approval_requested` and `approval_decided` itself. Deciding an approval that is not pending MUST get 409.
 - REQ-7: Unknown tabs MUST get 404, unknown columns 400, a change to a key column 400, an existing key on insert 409, and a missing token 401.
 - REQ-8: An update that changes no value MUST NOT log a `record_change`, and MUST answer `changed: false`.
+- REQ-9: The sheets service MUST percent-decode the row key in a URL, so `a%20b` means the key `a b`.
 
 ## Non-goals
 

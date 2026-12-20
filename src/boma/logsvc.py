@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .auth import Registry
 from .canon import canonical, now_iso, sha256
-from .events import READERS, WRITER_TYPES, EventRejected, MAX_EVENT_BYTES, validate
+from .events import MAX_EVENT_BYTES, READERS, WRITER_TYPES, EventRejected, validate
 from .web import App, HttpError, expect
 
 GENESIS = "sha256:" + "0" * 64
@@ -41,7 +41,7 @@ class EventLog:
 
     def _iter(self):
         with self.path.open("r", encoding="utf-8") as f:
-            for n, line in enumerate(f, 1):
+            for line in f:
                 line = line.strip()
                 if line:
                     yield json.loads(line)
@@ -96,9 +96,11 @@ class EventLog:
         for rec in self._iter():
             count += 1
             if rec.get("prev") != prev:
-                return {"ok": False, "checked": count, "problem": f"seq {rec.get('seq')}: prev does not match the line before"}
+                return {"ok": False, "checked": count,
+                        "problem": f"seq {rec.get('seq')}: prev does not match the line before"}
             if line_hash(rec) != rec.get("hash"):
-                return {"ok": False, "checked": count, "problem": f"seq {rec.get('seq')}: hash does not match its content"}
+                return {"ok": False, "checked": count,
+                        "problem": f"seq {rec.get('seq')}: hash does not match its content"}
             if rec.get("seq") != count:
                 return {"ok": False, "checked": count, "problem": f"line {count}: seq is {rec.get('seq')}"}
             prev = rec["hash"]
@@ -113,7 +115,7 @@ def build_app(log: EventLog, registry: Registry) -> App:
         try:
             rec = log.append(req.identity, req.json())
         except EventRejected as e:
-            raise HttpError(e.status, str(e))
+            raise HttpError(e.status, str(e)) from e
         return {"seq": rec["seq"], "run_id": rec["run_id"], "hash": rec["hash"]}
 
     @app.route("GET", r"/events", allow=READERS)
@@ -121,7 +123,7 @@ def build_app(log: EventLog, registry: Registry) -> App:
         try:
             after = int(req.query.get("after", "0"))
         except ValueError:
-            raise HttpError(400, "after must be an integer")
+            raise HttpError(400, "after must be an integer") from None
         return {"events": log.read(req.query.get("run_id"), after, req.query.get("type"))}
 
     @app.route("GET", r"/status", allow=READERS)

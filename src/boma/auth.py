@@ -36,12 +36,12 @@ class Registry:
         self._digests = dict(digests)
 
     @classmethod
-    def from_file(cls, path: str | Path) -> "Registry":
+    def from_file(cls, path: str | Path) -> Registry:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(data["identities"])
 
     @classmethod
-    def from_tokens(cls, tokens: dict[str, str]) -> "Registry":
+    def from_tokens(cls, tokens: dict[str, str]) -> Registry:
         return cls(build_registry(tokens)["identities"])
 
     def identify(self, token: str | None) -> str | None:

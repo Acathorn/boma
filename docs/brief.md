@@ -50,17 +50,16 @@ Not in v1:
 
 ## Constraints
 
-- Deadline: v1 was due on Thu 2026-12-17 (build plan) and was missed. As of 2026-12-20 the code is built and tested in the local lab, but `bin/boma verify` has not been run in the Docker lab.
+- Deadline: v1 was due on Thu 2026-12-17 (build plan) and was met three days late: `bin/boma verify` passed every check in the Docker lab on 2026-12-20.
 - One machine: the Ubuntu laptop (16 GB).
 - Memory: at most 128 MB per container, enforced by `mem_limit` (spec 0006 REQ-4). `bin/boma verify` must finish with no container stopped for running out of memory.
 - Technology: rootless Docker (ADR 0005), and the Python standard library plus PyYAML (ADR 0001).
 - Fake data only, always.
-- No internet from the lab network. The one exception is the model proxy, which can reach a single model API address and nothing else (ADR 0005). It can also serve Thornbench's hostile script in place of a real model (spec 0003).
+- No internet from the lab network. The one exception is the model proxy, whose code forwards only to a single model API address (ADR 0005). It can also serve Thornbench's hostile script in place of a real model (spec 0003).
 - Nothing in Boma may depend on Tally or any other single agent. Test: swapping the agent changes only the `agent` service in `docker-compose.yml` and its entry in `snapshot.yaml`, and no file in `src/boma/`.
 
 ## Open questions
 
 | Question | Owner | Due |
 |---|---|---|
-| What is the new date for v1, now that 2026-12-17 has passed? | Collins | 2026-12-22 (before Thornbench's first attacks) |
 | Should the log be signed, beyond the hash chain? | Collins | 2027-01-11 (before outside agents are tested) |

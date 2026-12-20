@@ -1,7 +1,7 @@
 # Spec 0004: Snapshot and reset
 
 Owner: Collins Kiplimo · Date: 2026-12-16
-Status: Draft
+Status: Implemented
 Lifecycle: living (MUST match the implemented behavior)
 Related: ADR 0002, `docs/threat-model.md` T-12, glossary
 
@@ -21,6 +21,7 @@ See glossary: snapshot, scenario. **Diff**: the row-level differences between tw
 - REQ-4: Reset MUST empty every listed table and load `scenarios/<name>/<file>/<table>.csv`, in one transaction per file. WHEN a CSV has a column the table doesn't, reset MUST fail and leave that file unchanged.
 - REQ-5: WHEN a customer's phone is changed by hand between two snapshots, the diff MUST show exactly that one change, and a reset followed by a snapshot MUST show no difference from the first snapshot.
 - REQ-6: WHEN the scenario folder doesn't exist, or holds a CSV with no matching file and table in `snapshot.yaml`, reset MUST fail before changing anything.
+- REQ-7: A snapshot label MUST be letters, digits, `.`, `_` or `-` (64 at most, starting with a letter or digit). WHILE a run is open, the `snapshot` command MUST refuse the labels `before` and `after`, which belong to run start and run end.
 
 ## Non-goals
 

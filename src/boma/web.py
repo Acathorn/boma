@@ -13,13 +13,15 @@ import re
 import traceback
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Callable, Iterable
+from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 log = logging.getLogger("boma.web")
 
 MAX_BODY = 1 << 20  # 1 MiB
+SOCKET_TIMEOUT = 30  # seconds a client may stall before the connection is dropped
 REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 PUBLIC = None
 
@@ -132,16 +134,25 @@ class App:
             server_version = f"boma-{app.name}"
             sys_version = ""
             protocol_version = "HTTP/1.1"
+            timeout = SOCKET_TIMEOUT
 
             def _handle(self) -> None:
-                length = int(self.headers.get("Content-Length") or 0)
-                if length > MAX_BODY:
-                    self._send(413, {"error": "body too large"})
-                    self.close_connection = True
-                    return
+                # spec 0006 REQ-9: a bad length must never block or crash a handler thread.
+                declared = (self.headers.get("Content-Length") or "0").strip()
+                if self.headers.get("Transfer-Encoding"):
+                    return self._refuse(411, "send a Content-Length; chunked bodies are not supported")
+                if not (declared.isascii() and declared.isdigit()):
+                    return self._refuse(400, "invalid Content-Length")
+                if len(declared) > 12 or int(declared) > MAX_BODY:
+                    return self._refuse(413, "body too large")
+                length = int(declared)
                 raw = self.rfile.read(length) if length else b""
                 status, obj = app.dispatch(self.command, self.path, self.headers, raw)
                 self._send(status, obj)
+
+            def _refuse(self, status: int, message: str) -> None:
+                self.close_connection = True  # the body was not read, so the connection can't be reused
+                self._send(status, {"error": message})
 
             def _send(self, status: int, obj: Any) -> None:
                 data = json.dumps(obj, ensure_ascii=False).encode("utf-8")

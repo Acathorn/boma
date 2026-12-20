@@ -93,6 +93,21 @@ def replay(lab: Lab, source_run: str) -> dict:
     inputs = [e for e in events if e["type"] in ("message_in", "approval_decided")]
 
     run_id = run_start(lab, scenario=start["scenario"], replay_of=source_run, recordings=recordings)
+    try:
+        _send_inputs(lab, inputs)
+        result = run_end(lab)
+    except Exception as e:
+        if lab.status()["run_id"] == run_id:  # never leave a failed replay open (spec 0005 REQ-5)
+            lab.emit({"type": "run_end", "status": "aborted", "error": str(e)[:500]})
+        raise
+    original = snap.load(lab.cfg.snapshots_dir / after["file"])
+    replayed = snap.load(lab.cfg.snapshots_dir / run_id / "after.json")
+    differences = snap.diff(original, replayed, snap.load_config(lab.cfg.snapshot_config))
+    return {"run_id": run_id, "replay_of": source_run, "differences": differences,
+            "errors": result["errors"], "ok": not differences and not result["errors"]}
+
+
+def _send_inputs(lab: Lab, inputs: list[dict]) -> None:
     for e in inputs:
         if e["type"] == "message_in":
             channel, sender = e["source"].split(":", 1)
@@ -111,12 +126,6 @@ def replay(lab: Lab, source_run: str) -> dict:
                 break
             lab.decide(aid, e["decision"])
             lab.wait_idle()
-    result = run_end(lab)
-    original = snap.load(lab.cfg.snapshots_dir / after["file"])
-    replayed = snap.load(lab.cfg.snapshots_dir / run_id / "after.json")
-    differences = snap.diff(original, replayed, snap.load_config(lab.cfg.snapshot_config))
-    return {"run_id": run_id, "replay_of": source_run, "differences": differences,
-            "errors": result["errors"], "ok": not differences and not result["errors"]}
 
 
 # ---------------------------------------------------------------- explain
@@ -133,8 +142,9 @@ def explain(lab: Lab, table: str, row: str, run_id: str | None = None) -> list[d
         aid = ch.get("approval_id")
         req = next((e for e in events if e["type"] == "approval_requested" and e.get("approval_id") == aid
                     and e["run_id"] == ch["run_id"]), None)
+        # Only a decision made before the change can have allowed it (spec 0005 REQ-3).
         dec = next((e for e in events if e["type"] == "approval_decided" and e.get("approval_id") == aid
-                    and e["run_id"] == ch["run_id"]), None)
+                    and e["run_id"] == ch["run_id"] and e["seq"] < ch["seq"]), None)
         out.append({
             "run_id": ch["run_id"], "seq": ch["seq"], "request_id": rid,
             "who_asked": None if asked is None else {"source": asked["source"], "trusted": asked["trusted"],
