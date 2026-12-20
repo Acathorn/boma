@@ -54,6 +54,6 @@ Testing another agent: replace the `agent` service in `docker-compose.yml` (keep
 - `docs/architecture.md`: the current system and folder rules.
 - `docs/specs/`: what each feature must do.
 - `docs/decisions/`: why we chose what we chose.
-- `docs/runbooks/`: how to set up, run and test it, and the steps before the repository goes public.
+- `docs/runbooks/`: how to set up, run, test and release it, and the steps before the repository goes public.
 - `docs/profile.md`: Solo profile and its exceptions.
 - `AGENTS.md`: instructions for AI coding tools.

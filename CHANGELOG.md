@@ -19,3 +19,4 @@ Lifecycle: living (updated with every release)
   - Snapshot labels can no longer block `run end` or leave the snapshots folder (spec 0004 REQ-7).
   - `explain` no longer credits an approval decided after the change, and a failed replay closes its run (spec 0005).
   - Bad request lengths are refused instead of hanging a service (spec 0006 REQ-9).
+- CI also runs on pushes to `develop`, and releases have a runbook (`docs/runbooks/release.md`).
